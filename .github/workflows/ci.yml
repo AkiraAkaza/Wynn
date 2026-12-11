@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [22, 24]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: wynn_test
+          POSTGRES_USER: wynn_test
+          POSTGRES_PASSWORD: wynn_test
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U wynn_test -d wynn_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm test
+        env:
+          WYNN_TEST_POSTGRES: '1'
+          BOT_TOKEN: test-token
+          CLIENT_ID: test-client
+          OWNER_ID: test-owner
+          DB_NAME: wynn_test
+          DB_USER: wynn_test
+          DB_PASSWORD: wynn_test
+          DB_PORT: ${{ job.services.postgres.ports[5432] }}
